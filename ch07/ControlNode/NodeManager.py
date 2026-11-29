@@ -1,5 +1,6 @@
                      #coding:utf-8
 
+import os
 from multiprocessing.managers import BaseManager
 
 import time
@@ -23,8 +24,10 @@ class NodeManager(object):
         # 将Queue对象在网络中暴露
         BaseManager.register('get_task_queue',callable=lambda:url_q)
         BaseManager.register('get_result_queue',callable=lambda:result_q)
-        #绑定端口8001，设置验证口令‘baike’。这个相当于对象的初始化
-        manager = BaseManager(address=('', 8001), authkey='baike'.encode('utf-8'))
+        auth_key = os.environ.get('SPIDERBOOK_QUEUE_AUTH_KEY', '').encode('utf-8')
+        if len(auth_key) < 32:
+            raise RuntimeError('Set SPIDERBOOK_QUEUE_AUTH_KEY to a shared random value of at least 32 bytes')
+        manager = BaseManager(address=(os.environ.get('SPIDERBOOK_QUEUE_BIND', '127.0.0.1'), 8001), authkey=auth_key.encode('utf-8'))
         #返回manager对象
         return manager
 

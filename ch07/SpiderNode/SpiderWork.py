@@ -1,4 +1,5 @@
 #coding:utf-8
+import os
 from multiprocessing.managers import BaseManager
 
 from .HtmlDownloader import HtmlDownloader
@@ -12,10 +13,13 @@ class SpiderWork(object):
         BaseManager.register('get_task_queue')
         BaseManager.register('get_result_queue')
         # 实现第二步：连接到服务器:
-        server_addr = '127.0.0.1'
+        server_addr = os.environ.get('SPIDERBOOK_QUEUE_HOST', '127.0.0.1')
         print(('Connect to server %s...' % server_addr))
         # 端口和验证口令注意保持与服务进程设置的完全一致:
-        self.m = BaseManager(address=(server_addr, 8001), authkey='baike'.encode('utf-8'))
+        auth_key = os.environ.get('SPIDERBOOK_QUEUE_AUTH_KEY', '').encode('utf-8')
+        if len(auth_key) < 32:
+            raise RuntimeError('Set SPIDERBOOK_QUEUE_AUTH_KEY to a shared random value of at least 32 bytes')
+        self.m = BaseManager(address=(server_addr, 8001), authkey=auth_key.encode('utf-8'))
         # 从网络连接:
         self.m.connect()
         # 实现第三步：获取Queue的对象:
