@@ -1,9 +1,46 @@
 from scrapy.utils.reqser import request_to_dict, request_from_dict
 
-try:
-    import cPickle as pickle
-except ImportError:
-    import pickle
+import base64
+import json
+
+MAX_REQUEST_BYTES = 16 * 1024 * 1024
+REQUEST_CLASSES = {
+    'scrapy.http.request.Request',
+    'scrapy.http.request.form.FormRequest',
+}
+
+
+def _encode_value(value):
+    if isinstance(value, bytes):
+        return {'bytes': base64.b64encode(value).decode('ascii')}
+    if isinstance(value, dict):
+        return {'mapping': [(_encode_value(key), _encode_value(item))
+                            for key, item in value.items()]}
+    if isinstance(value, tuple):
+        return {'tuple': [_encode_value(item) for item in value]}
+    if isinstance(value, list):
+        return [_encode_value(item) for item in value]
+    return value
+
+
+def _decode_value(value):
+    if isinstance(value, list):
+        return [_decode_value(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if set(value) == {'bytes'}:
+        return base64.b64decode(value['bytes'].encode('ascii'))
+    if set(value) == {'mapping'}:
+        return {_decode_value(key): _decode_value(item)
+                for key, item in value['mapping']}
+    if set(value) == {'tuple'}:
+        return tuple(_decode_value(item) for item in value['tuple'])
+    raise ValueError('Invalid Redis request value')
+
+
+def _check_request_class(request):
+    if '_class' in request and request['_class'] not in REQUEST_CLASSES:
+        raise ValueError('Unsupported Redis request class')
 
 
 class Base(object):
@@ -19,15 +56,26 @@ class Base(object):
         """
         self.server = server
         self.spider = spider
-        self.key = key % {'spider': queue_name}
+        self.key = (key % {'spider': queue_name}) + ':json:v1'
 
     def _encode_request(self, request):
         """Encode a request object"""
-        return pickle.dumps(request_to_dict(request, self.spider), protocol=-1)
+        values = request_to_dict(request, self.spider)
+        _check_request_class(values)
+        payload = json.dumps(_encode_value(values), allow_nan=False).encode('utf-8')
+        if len(payload) > MAX_REQUEST_BYTES:
+            raise ValueError('Redis request exceeds the size limit')
+        return payload
 
     def _decode_request(self, encoded_request):
         """Decode an request previously encoded"""
-        return request_from_dict(pickle.loads(encoded_request), self.spider)
+        if len(encoded_request) > MAX_REQUEST_BYTES:
+            raise ValueError('Redis request exceeds the size limit')
+        values = _decode_value(json.loads(encoded_request.decode('utf-8')))
+        if not isinstance(values, dict):
+            raise ValueError('Invalid Redis request')
+        _check_request_class(values)
+        return request_from_dict(values, self.spider)
 
     def __len__(self):
         """Return the length of the queue"""
