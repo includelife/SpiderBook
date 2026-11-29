@@ -46,8 +46,8 @@ class NodeManager(object):
                     url_q.put('end')
                     print('控制节点发起结束通知!')
                     #关闭管理节点，同时存储set状态
-                    url_manager.save_progress('new_urls.txt',url_manager.new_urls)
-                    url_manager.save_progress('old_urls.txt',url_manager.old_urls)
+                    url_manager.save_progress('new_urls.json',url_manager.new_urls)
+                    url_manager.save_progress('old_urls.json',url_manager.old_urls)
                     return
             #将从result_solve_proc获取到的urls添加到URL管理器之间
             try:

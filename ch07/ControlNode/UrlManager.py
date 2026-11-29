@@ -1,10 +1,20 @@
 #coding:utf-8
-import pickle
+import errno
+import json
+import io
+import os
+import tempfile
 import hashlib
+try:
+    string_types = (basestring,)
+except NameError:
+    string_types = (str,)
+
+
 class UrlManager(object):
     def __init__(self):
-        self.new_urls = self.load_progress('new_urls.txt')#未爬取URL集合
-        self.old_urls = self.load_progress('old_urls.txt')#已爬取URL集合
+        self.new_urls = self.load_progress('new_urls.json')#未爬取URL集合
+        self.old_urls = self.load_progress('old_urls.json')#已爬取URL集合
     def has_new_url(self):
         '''
         判断是否有未爬取的URL
@@ -69,8 +79,15 @@ class UrlManager(object):
         :param data:数据
         :return:
         '''
-        with open(path, 'wb') as f:
-            pickle.dump(data, f)
+        directory = os.path.dirname(os.path.abspath(path))
+        fd, temporary_path = tempfile.mkstemp(dir=directory)
+        try:
+            with os.fdopen(fd, 'wb') as checkpoint:
+                checkpoint.write(json.dumps(sorted(data)).encode('utf-8'))
+            os.rename(temporary_path, path)
+        finally:
+            if os.path.exists(temporary_path):
+                os.unlink(temporary_path)
 
     def load_progress(self,path):
         '''
@@ -80,9 +97,13 @@ class UrlManager(object):
         '''
         print('[+] 从文件加载进度: %s' % path)
         try:
-            with open(path, 'rb') as f:
-                tmp = pickle.load(f)
-                return tmp
-        except:
-            print('[!] 无进度文件, 创建: %s' % path)
-        return set()
+            with io.open(path, encoding='utf-8') as checkpoint:
+                entries = json.load(checkpoint)
+        except IOError as error:
+            if error.errno != errno.ENOENT:
+                raise
+            return set()
+        if not isinstance(entries, list) or not all(
+                isinstance(entry, string_types) for entry in entries):
+            raise ValueError('Invalid URL checkpoint: %s' % path)
+        return set(entries)
