@@ -1,6 +1,7 @@
 #coding:utf-8
 import base64
 import json
+import os
 import re
 
 from Crypto.Cipher import PKCS1_v1_5
@@ -13,6 +14,8 @@ import time
 
 
 if __name__=='__main__':
+    username = os.environ['SPIDERBOOK_BAIDU_USERNAME']
+    password = os.environ['SPIDERBOOK_BAIDU_PASSWORD']
     s = requests.Session()
     s.get('http://yun.baidu.com')
     js='''
@@ -67,12 +70,10 @@ if __name__=='__main__':
     else:
         raise Exception
     ################加密password########################3
-    password = 'xxxxxxx'#填上自己的密码
     pubkey = pubkey.replace('\\n','\n').replace('\\','')
     rsakey = RSA.importKey(pubkey)
     cipher = PKCS1_v1_5.new(rsakey)
     password = base64.b64encode(cipher.encrypt(password))
-    print password
     ###########获取callback#############################3
     callback3 = ctxt.locals.callback()
     data={
@@ -94,7 +95,7 @@ if __name__=='__main__':
         'subpro':'netdisk_web',
         'tpl':'netdisk',
         'u':'http://yun.baidu.com/',
-        'username':'xxxxxxxxx',#填上自己的用户名
+        'username':username,
         'callback':'parent.'+callback3,
         'gid':gid,'ppui_logintime':71755,
         'rsakey':key,
