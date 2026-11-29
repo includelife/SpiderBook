@@ -15,7 +15,7 @@ import time
 
 if __name__=='__main__':
     username = os.environ['SPIDERBOOK_BAIDU_USERNAME']
-    password = os.environ['SPIDERBOOK_BAIDU_PASSWORD'].encode('utf-8')
+    password = os.environ['SPIDERBOOK_BAIDU_PASSWORD']
     s = requests.Session()
     s.get('http://yun.baidu.com')
     js='''
